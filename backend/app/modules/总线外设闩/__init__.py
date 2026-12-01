@@ -4,6 +4,8 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
+from app.modules import 热插拨总线
+
 
 class 闩异常(Exception):
     pass
@@ -76,7 +78,8 @@ CREATE TABLE IF NOT EXISTS 冲突账 (
 
 def 演示复位(c) -> dict:
     初始化(c)
-    for t in ("冲突账", "会话廊", "租约簿", "外设册", "总线台", "板卡册"):
+    热插拨总线.初始化(c)
+    for t in ("冲突账", "会话廊", "租约簿", "外设册", "总线台", "板卡册", "拨出账"):
         c.execute(f"DELETE FROM {t}")
     ts = 现在()
     c.execute("INSERT INTO 板卡册(板号,名,入册时) VALUES(?,?,?)", ("板甲", "主控板甲", ts))
@@ -116,6 +119,10 @@ def 总览(c) -> dict:
         "开会话": c.execute("SELECT COUNT(*) FROM 会话廊 WHERE 态='开'").fetchone()[0],
         "有效租约": c.execute("SELECT COUNT(*) FROM 租约簿 WHERE 态='有效'").fetchone()[0],
         "冲突行": c.execute("SELECT COUNT(*) FROM 冲突账").fetchone()[0],
+        "拨出总线": c.execute(
+            "SELECT COUNT(*) FROM 总线台 WHERE 拨出态=?", (热插拨总线.拨出灯亮,)
+        ).fetchone()[0],
+        "拨出审计": c.execute("SELECT COUNT(*) FROM 拨出账").fetchone()[0],
     }
 
 
@@ -129,47 +136,64 @@ def 开会话(c, 外设号: str, 幂等键: str = "") -> dict:
         ).fetchone()
         if old:
             return dict(old)
-    bus = c.execute("SELECT * FROM 总线台 WHERE 总线键=?", (p["总线键"],)).fetchone()
-    if not bus:
-        raise 闩异常("总线不存在")
-    if bus["冻结"] == "是":
-        raise 闩异常("总线已冻结")
-    if bus["占用态"] == "占用" and bus["持有租约"]:
-        会话号 = 新号("会话")
-        冲突号 = 新号("冲突")
+    # 开写与拨出登记同票裁决：起即写锁，拨出瞬间与占线提交交错只能失败闭
+    c.execute("BEGIN IMMEDIATE")
+    提交 = False
+    try:
+        bus = c.execute("SELECT * FROM 总线台 WHERE 总线键=?", (p["总线键"],)).fetchone()
+        if not bus:
+            raise 闩异常("总线不存在")
+        if bus["冻结"] == "是":
+            raise 闩异常("总线已冻结")
+        # 热插拨闸：拨出窗内任何开写核回拨出证据后整拒（失败闭同票落账）
         ts = 现在()
+        会话号 = 新号("会话")
+        热插拨总线.开写闸(c, p, bus, 会话号, ts)
+        if bus["占用态"] == "占用" and bus["持有租约"]:
+            冲突号 = 新号("冲突")
+            c.execute(
+                "INSERT INTO 会话廊(会话号,外设号,总线键,租约号,态,幂等键,开时,关时) VALUES(?,?,?,?,?,?,?,?)",
+                (会话号, 外设号, p["总线键"], "", "关", 幂等键 or "", "", ts),
+            )
+            c.execute(
+                "INSERT INTO 冲突账(冲突号,总线键,败方会话,胜出租约,错码,记时,拨出号) VALUES(?,?,?,?,?,?,?)",
+                (冲突号, p["总线键"], 会话号, bus["持有租约"], "总线已占用", ts, ""),
+            )
+            raise 闩异常("总线已占用")
+        租约号 = 新号("租约")
+        c.execute(
+            "INSERT INTO 租约簿(租约号,总线键,持有会话,世代,态,开时,释时) VALUES(?,?,?,?,?,?,?)",
+            (租约号, p["总线键"], 会话号, 1, "有效", ts, ""),
+        )
         c.execute(
             "INSERT INTO 会话廊(会话号,外设号,总线键,租约号,态,幂等键,开时,关时) VALUES(?,?,?,?,?,?,?,?)",
-            (会话号, 外设号, p["总线键"], "", "关", 幂等键 or "", "", ts),
+            (会话号, 外设号, p["总线键"], 租约号, "开", 幂等键 or "", ts, ""),
         )
         c.execute(
-            "INSERT INTO 冲突账(冲突号,总线键,败方会话,胜出租约,错码,记时) VALUES(?,?,?,?,?,?)",
-            (冲突号, p["总线键"], 会话号, bus["持有租约"], "总线已占用", ts),
+            "UPDATE 总线台 SET 占用态=?, 持有租约=?, 更新时=? WHERE 总线键=?",
+            ("占用", 租约号, ts, p["总线键"]),
         )
         c.commit()
-        raise 闩异常("总线已占用")
-    ts = 现在()
-    会话号 = 新号("会话")
-    租约号 = 新号("租约")
-    c.execute(
-        "INSERT INTO 租约簿(租约号,总线键,持有会话,世代,态,开时,释时) VALUES(?,?,?,?,?,?,?)",
-        (租约号, p["总线键"], 会话号, 1, "有效", ts, ""),
-    )
-    c.execute(
-        "INSERT INTO 会话廊(会话号,外设号,总线键,租约号,态,幂等键,开时,关时) VALUES(?,?,?,?,?,?,?,?)",
-        (会话号, 外设号, p["总线键"], 租约号, "开", 幂等键 or "", ts, ""),
-    )
-    c.execute(
-        "UPDATE 总线台 SET 占用态=?, 持有租约=?, 更新时=? WHERE 总线键=?",
-        ("占用", 租约号, ts, p["总线键"]),
-    )
-    c.commit()
-    return {
-        "会话号": 会话号,
-        "租约号": 租约号,
-        "总线键": p["总线键"],
-        "态": "开",
-    }
+        提交 = True
+        return {
+            "会话号": 会话号,
+            "租约号": 租约号,
+            "总线键": p["总线键"],
+            "态": "开",
+        }
+    except 闩异常:
+        # 失败闭：冲突/拒开记录随同票提交，对外仍判失败
+        if not 提交:
+            c.commit()
+        raise
+    except 热插拨总线.拨出异常:
+        if not 提交:
+            c.commit()
+        raise 闩异常(热插拨总线.已拨出错码)
+    except Exception:
+        # 半截开写：一律回到开写前
+        c.rollback()
+        raise
 
 
 def 关会话(c, 会话号: str) -> dict:
@@ -243,10 +267,13 @@ def 核证(c) -> dict:
         bus = c.execute("SELECT * FROM 总线台 WHERE 总线键=?", (t["总线键"],)).fetchone()
         if not bus or bus["占用态"] != "占用" or bus["持有租约"] != t["租约号"]:
             问题.append(f"有效租约{t['租约号']}未反映在总线占用")
+    拨问题, 拨计数 = 热插拨总线.核验(c)
+    问题.extend(拨问题)
     return {
         "核对位": len(问题) == 0,
         "问题": 问题,
         "占用总线数": len(占用),
         "开会话数": len(开),
         "有效租约数": len(租),
+        **拨计数,
     }

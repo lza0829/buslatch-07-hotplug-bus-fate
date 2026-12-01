@@ -275,6 +275,59 @@ button.主钮:hover { filter: brightness(1.05); }
   font-size: 1.1rem;
 }
 
+/* 灯位：拨出灯与占用灯分列，各用各的颜色，绝不合并 */
+.灯 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.灯珠 {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  display: inline-block;
+  background: currentColor;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.08);
+}
+.灯红 { color: var(--bad); }
+.灯黄 { color: var(--warn); }
+.灯灰 { color: var(--mute); }
+.灯项 b { font-size: 1.05rem; }
+/* 冻结台蓝徽：独立字段样式，拨出故事线禁止借用 */
+.徽蓝 {
+  color: #1f4e8c;
+  background: rgba(31, 78, 140, 0.12);
+  border: 1px solid rgba(31, 78, 140, 0.35);
+  padding: 0.12rem 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.徽灰 { color: var(--mute); font-size: 0.85rem; }
+/* 失败闭徽记：红色调，与冻结蓝徽完全分开 */
+.徽闭 {
+  color: var(--bad);
+  background: rgba(200, 16, 46, 0.1);
+  border: 1px solid rgba(200, 16, 46, 0.35);
+  padding: 0.12rem 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+code {
+  background: #ebe4d8;
+  border: 1px solid var(--line);
+  padding: 0.1rem 0.35rem;
+  font-size: 0.85em;
+}
+
 .入口英雄 {
   margin: 0 0 1.4rem;
   padding: 1.35rem 1.4rem 1.25rem;

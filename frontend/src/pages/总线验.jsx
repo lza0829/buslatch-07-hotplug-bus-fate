@@ -17,6 +17,8 @@ export default function 总线验() {
             <div className="格项"><b>{v.占用总线数}</b><span>占用总线数</span></div>
             <div className="格项"><b>{v.开会话数}</b><span>开会话数</span></div>
             <div className="格项"><b>{v.有效租约数}</b><span>有效租约数</span></div>
+            <div className="格项"><b>{v.拨出总线数}</b><span>拨出总线数（灯红）</span></div>
+            <div className="格项"><b>{v.拨出审计数}</b><span>拨出审计笔数</span></div>
           </div>
           {!!v.问题?.length && <pre className="码">{v.问题.join("\n")}</pre>}
         </>

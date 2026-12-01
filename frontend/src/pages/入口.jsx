@@ -10,7 +10,7 @@ export default function 入口() {
     <div>
       <section className="入口英雄">
         <h1 className="巨">总线闩</h1>
-        <p className="辅">先复位演示板卡与总线，再占 SPI0；同总线第二开应落冲突账；关闭会话后总线验应通过。</p>
+        <p className="辅">先复位演示板卡与总线，再占 SPI0；同总线第二开应落冲突账；关闭会话后总线验应通过。热插拨排线拔除去「拨出湾」：同票打标、窗内拒开、审计回翻。</p>
       </section>
       <h2 className="题">操作台</h2>
       <p className="述">演示按钮走主链：复位 → 占线 → 争线冲突 → 关释 → 核证。</p>

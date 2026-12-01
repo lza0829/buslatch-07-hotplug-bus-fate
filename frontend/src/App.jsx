@@ -7,6 +7,7 @@ import 总线台 from "./pages/总线台.jsx";
 import 会话廊 from "./pages/会话廊.jsx";
 import 冲突账 from "./pages/冲突账.jsx";
 import 总线验 from "./pages/总线验.jsx";
+import 拨出湾 from "./pages/拨出湾.jsx";
 
 const 链 = [
   ["/", "入口"],
@@ -15,6 +16,7 @@ const 链 = [
   ["/总线台", "总线台"],
   ["/会话廊", "会话廊"],
   ["/冲突账", "冲突账"],
+  ["/拨出湾", "拨出湾"],
   ["/总线验", "总线验"],
 ];
 
@@ -51,6 +53,7 @@ export default function App() {
           <Route path="/总线台" element={<总线台 />} />
           <Route path="/会话廊" element={<会话廊 />} />
           <Route path="/冲突账" element={<冲突账 />} />
+          <Route path="/拨出湾" element={<拨出湾 />} />
           <Route path="/总线验" element={<总线验 />} />
         </Routes>
       </main>

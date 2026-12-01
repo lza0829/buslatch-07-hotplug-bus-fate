@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.db import 连接
-from app.modules import 总线外设闩
+from app.modules import 总线外设闩, 热插拨总线
 
 api = APIRouter()
 
@@ -96,7 +96,6 @@ def 开会话(body: 开会话入):
     finally:
         c.close()
 
-
 class 关会话入(BaseModel):
     会话号: str
 
@@ -128,6 +127,46 @@ def 演示占线():
         return 总线外设闩.演示占线(c)
     except 总线外设闩.闩异常 as e:
         raise HTTPException(409, str(e)) from e
+    finally:
+        c.close()
+
+
+class 拨出入(BaseModel):
+    总线键: str
+    缘由: str = "现场排线拔除"
+
+
+@api.post("/总线/拨出")
+def 拨出(body: 拨出入):
+    c = 连接()
+    try:
+        return 热插拨总线.拨出(c, body.总线键, body.缘由)
+    except 热插拨总线.拨出异常 as e:
+        raise HTTPException(409, str(e)) from e
+    finally:
+        c.close()
+
+
+class 插回入(BaseModel):
+    总线键: str
+
+
+@api.post("/总线/插回")
+def 插回(body: 插回入):
+    c = 连接()
+    try:
+        return 热插拨总线.插回(c, body.总线键)
+    except 热插拨总线.拨出异常 as e:
+        raise HTTPException(409, str(e)) from e
+    finally:
+        c.close()
+
+
+@api.get("/拨出账")
+def 列拨出账(总线键: str = ""):
+    c = 连接()
+    try:
+        return 热插拨总线.审计列(c, 总线键)
     finally:
         c.close()
 
